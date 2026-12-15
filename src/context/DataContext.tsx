@@ -40,9 +40,13 @@ interface Venda {
 }
 const getData = async (ref: string) => {
   const res = await getDocs(collection(firestore, ref));
-  const list = res.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-  if (ref === "clientes" || ref === "produtos" || ref === "usuarios") {
-    list.sort((a, b) => String(a.nome).localeCompare(String(b.nome)));  
+  const list = res.docs.map((doc) => ({ ...doc.data(), id: doc.id })) as Array<Record<string, unknown> & { id: string }>;
+  if (ref === "clientes" || ref === "produtos") {
+    list.sort((a, b) =>
+      String("nome" in a ? a.nome : "vendedor" in a ? a.vendedor : "").localeCompare(
+        String("nome" in b ? b.nome : "vendedor" in b ? b.vendedor : "")
+      )
+    );
   }
   return list;
 };
