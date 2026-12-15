@@ -12,7 +12,16 @@ interface Produto {
   estoque: number;
 }
 
-export default function EditProduct({ data, set }) {
+interface ProdutoComId extends Produto {
+  id: string;
+}
+
+interface EditProductProps {
+  data: ProdutoComId | null;
+  set: (data: ProdutoComId | null) => void;
+}
+
+export default function EditProduct({ data, set }: EditProductProps) {
   const { register, setValue } = useForm({
     defaultValues: {
       nome: "",
@@ -38,7 +47,7 @@ export default function EditProduct({ data, set }) {
 
   const update = async (productData: Produto, id: string) => {
     const productRef = doc(firestore, "produtos", id);
-    await updateDoc(productRef, productData).then(() => {
+    await updateDoc(productRef, { ...productData }).then(() => {
       alert("Dados atualizados com sucesso!");
       document.querySelector(".edit-product-modal")?.removeAttribute("open");
       set(null);
@@ -56,6 +65,7 @@ export default function EditProduct({ data, set }) {
       valor_venda: Number(formData.get("valor-venda")) as number,
       estoque: Number(formData.get("estoque")) as number,
     };
+    if (!data) return;
     update(obj, data.id);
   };
 

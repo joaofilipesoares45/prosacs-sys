@@ -6,14 +6,19 @@ import { firestore } from "../../../firebase/app_firebase";
 import { deleteDoc, doc, updateDoc } from "firebase/firestore";
 
 interface Cliente {
+  id: string;
   nome: string;
   email: string;
   telefone: string;
   cpf: string;
   cnpj: string;
 }
+interface EditClientProps {
+  data: Cliente | null;
+  set: (cliente: Cliente | null) => void;
+}
 
-export default function EditClient({ data, set }) {
+export default function EditClient({ data, set } : EditClientProps) {
   const { register, setValue } = useForm({
     defaultValues: {
       nome: "",
@@ -42,7 +47,13 @@ export default function EditClient({ data, set }) {
 
   const update = async (clientData: Cliente, id: string) => {
     const clientRef = doc(firestore, "clientes", id);
-    await updateDoc(clientRef, clientData).then(() => {
+    await updateDoc(clientRef, {
+      nome: clientData.nome,
+      email: clientData.email,
+      telefone: clientData.telefone,
+      cpf: clientData.cpf,
+      cnpj: clientData.cnpj,
+    }).then(() => {
       alert("Dados atualizados com sucesso!");
       document.querySelector(".edit-client-modal")?.removeAttribute("open");
       set(null);
@@ -55,12 +66,14 @@ export default function EditClient({ data, set }) {
     const formData = new FormData(event.currentTarget);
 
     const obj: Cliente = {
+      id: data?.id || "",
       nome: formData.get("nome") as string,
       email: (formData.get("email") as string) || "",
       telefone: (formData.get("telefone") as string) || "",
       cpf: (formData.get("cpf") as string) || "",
       cnpj: (formData.get("cnpj") as string) || "",
     };
+    if (!data) return;
     update(obj, data.id);
   };
 

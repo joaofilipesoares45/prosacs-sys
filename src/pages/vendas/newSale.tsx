@@ -33,11 +33,16 @@ interface Produto {
   vendido: number;
 }
 
+interface ItemVenda {
+  produto: Produto;
+  quant: number;
+}
+
 export default function NewSale() {
   const [vendaAtual, setVendaAtual] = useState<Venda | null>(null);
   const { produtos, clientes } = useContext(DataContext)!;
   const [selectedProduct, setSelectedProduct] = useState<Produto | null>();
-  const [listProducts, setListProducts] = useState([]);
+  const [listProducts, setListProducts] = useState<ItemVenda[]>([]);
 
   const [quant, setQuant] = useState<number>(0);
 
@@ -90,23 +95,25 @@ export default function NewSale() {
 
     console.log(sale);
 
-    sale.produtos.forEach(async (item) => {
+    sale.produtos.forEach(async (item: { produto: Produto; quant: number }) => {
       const produto = item.produto;
       produto.estoque -= item.quant;
       const productRef = doc(firestore, "produtos", produto.id);
-      await updateDoc(productRef, produto);
+      await updateDoc(productRef,{... produto});
     });
     const cl = clientes.filter((item) => item.id === sale?.id_cliente)[0];
-
-    const clientRef = doc(firestore, "clientes", sale.id_cliente);
-    await updateDoc(clientRef, {divida_total: cl.divida_total + getTotalValue(listProducts)})
+    
+    const clientRef = doc(firestore, "clientes", String(sale.id_cliente));
+    await updateDoc(clientRef, {
+      divida_total: cl.divida_total + getTotalValue(listProducts),
+    });
 
     const salesCollectionsRef = collection(firestore, "vendas");
     await addDoc(salesCollectionsRef, sale).then(() => {
       alert("Venda finalizada!");
       localStorage.removeItem("prosacs:venda_atual");
       window.location.href = "#/vendas";
-      window.location.reload()
+      window.location.reload();
     });
   };
 
@@ -158,11 +165,11 @@ export default function NewSale() {
           <div className="hidden sm:block mt-4 max-h-120 overflow-y-scroll">
             {listProducts ? (
               <div className="flex flex-col gap-2">
-                {listProducts.map((item, index) => {
+                {listProducts.map((item: { produto: Produto; quant: number }, index) => {
                   return (
                     <div
                       className="flex justify-between items-center p-2 px-5 rounded-sm bg-white cursor-pointer relative hover:[&>nav]:transform-none overflow-hidden"
-                      key={item.nome + "" + "" + index}
+                      key={item.produto.nome + "" + "" + index}
                     >
                       <h3>{item.produto.nome.toUpperCase()}</h3>
                       <p className="text-end text-sm">
@@ -303,11 +310,11 @@ export default function NewSale() {
             </header>
 
             <div className="p-2">
-              {listProducts.map((item, index) => {
+              {listProducts.map((item: { produto: { nome: string; valor_venda: number }; quant: number }, index: number) => {
                 return (
                   <div
                     className="flex justify-between items-center p-2 rounded-sm bg-white cursor-pointer relative hover:[&>nav]:transform-none overflow-hidden"
-                    key={item.nome + "" + index}
+                    key={item.produto.nome + "" + index}
                   >
                     <h3>{item.produto.nome.toUpperCase()}</h3>
                     <p className="text-end text-sm">
@@ -358,7 +365,8 @@ export default function NewSale() {
               onSubmit={(e) => {
                 e.preventDefault();
 
-                if (quant <= 0 && selectedProduct !== null) {
+                if (!selectedProduct) return;
+                if (quant <= 0) {
                   return alert(`Informe um valor maior que "0"`);
                 }
                 const newItem = { produto: selectedProduct, quant };
@@ -378,8 +386,8 @@ export default function NewSale() {
                   type="number"
                   className="text-center"
                   value={quant}
-                  onChange={(e: ChangeEvent) => {
-                    const value = e.target.value;
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    const value = Number(e.target.value);
                     setQuant(value);
                   }}
                 />

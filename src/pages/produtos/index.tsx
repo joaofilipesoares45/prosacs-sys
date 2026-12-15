@@ -12,12 +12,12 @@ interface Produto {
   valor_compra: number;
   valor_venda: number;
   estoque: number;
-  vendido: number;
+  vendido?: number;
 }
 
 export default function ProductsPage() {
   const { produtos } = useContext(DataContext)!;
-  const [produtoAtual, setProdutoAtual] = useState<Produto | null>();
+  const [produtoAtual, setProdutoAtual] = useState<Produto | null>(null);
 
   const tabela = useRef<HTMLTableSectionElement>(null);
   const listdiv = useRef<HTMLDivElement>(null);

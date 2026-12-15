@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ChangeEvent } from "react";
+import { useContext, useEffect, useState } from "react";
 import { getDate, getTotalValue, numberForBrl } from "../../utils/functions.ts";
 import { deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore";
 import { firestore } from "../../../firebase/app_firebase.ts";
@@ -15,6 +15,7 @@ interface Venda {
   status: boolean;
   produtos: [];
   historico_pagamentos: [];
+  desconto: number;
 }
 
 export default function ResumeSale() {
@@ -30,7 +31,7 @@ export default function ResumeSale() {
       const SaleRef = doc(firestore, "vendas", id);
       const res = await getDoc(SaleRef);
       const data = { ...res.data(), id: id };
-      setVendaAtual(data);
+      setVendaAtual(data as Venda);
     };
     getSale();
   }, [vendaAtual]);
@@ -42,16 +43,21 @@ export default function ResumeSale() {
 
   const deleteSale = async () => {
     const sale = vendaAtual;
-    sale?.produtos.forEach(async (item) => {
-      const produto = item.produto;
-      produto.estoque += item.quant;
-      const productRef = doc(firestore, "produtos", produto.id);
-      await updateDoc(productRef, produto);
-    });
+    sale?.produtos.forEach(
+      async (item: {
+        produto: { id: string; estoque: number };
+        quant: number;
+      }) => {
+        const produto = item.produto;
+        produto.estoque += item.quant;
+        const productRef = doc(firestore, "produtos", produto.id);
+        await updateDoc(productRef, produto);
+      },
+    );
     const cl = clientes.filter((item) => item.id === sale?.id_cliente)[0];
     console.log(cl.divida_total - getTotalValue(sale?.produtos));
 
-    const clientRef = doc(firestore, "clientes", sale?.id_cliente);
+    const clientRef = doc(firestore, "clientes", String(sale?.id_cliente));
     await updateDoc(clientRef, {
       divida_total: cl.divida_total - getTotalValue(sale?.produtos),
     });
@@ -78,16 +84,16 @@ export default function ResumeSale() {
     const cl = clientes.filter((item) => item.id === sale?.id_cliente)[0];
 
     await updateDoc(clientRef, {
-      divida_total: cl.divida_total - paymentValue,
+      divida_total: cl.divida_total - Number(paymentValue),
     });
-
+    if (!sale) return;
     const saleRef = doc(firestore, "vendas", String(sale?.id));
     await updateDoc(saleRef, {
-      total: sale.total - paymentValue,
-      status: sale.total - paymentValue === 0 ? true : false,
+      total: sale.total - Number(paymentValue),
+      status: sale.total - Number(paymentValue) === 0 ? true : false,
       historico_pagamentos: [
         ...sale.historico_pagamentos,
-        { valor: paymentValue, data: new Date() },
+        { valor: Number(paymentValue), data: new Date() },
       ],
     });
     alert("Pagamento confirmado!");
@@ -95,31 +101,35 @@ export default function ResumeSale() {
   };
 
   const setDiscount = async (mode: boolean) => {
+    const sale = vendaAtual;
+    const saleRef = doc(firestore, "vendas", String(sale?.id));
+    if (!sale) return;
+
     if (mode) {
       if (discountValue === 0 || discountValue === "") {
         return alert("Digite um valor valido!");
       }
-      const sale = vendaAtual;
       const clientRef = doc(firestore, "clientes", String(sale?.id_cliente));
       const cl = clientes.filter((item) => item.id === sale?.id_cliente)[0];
       await updateDoc(clientRef, {
         divida_total: cl.divida_total - Number(discountValue),
       });
-      const saleRef = doc(firestore, "vendas", String(sale?.id));
+
       await updateDoc(saleRef, {
         total: sale.total - Number(discountValue),
         desconto: Number(discountValue),
       });
-      alert(`Desconto de ${numberForBrl(discountValue)} aplicado com sucesso!`);
+      alert(
+        `Desconto de ${numberForBrl(Number(discountValue))} aplicado com sucesso!`,
+      );
       window.location.reload();
     } else {
-      const sale = vendaAtual;
       const clientRef = doc(firestore, "clientes", String(sale?.id_cliente));
       const cl = clientes.filter((item) => item.id === sale?.id_cliente)[0];
       await updateDoc(clientRef, {
         divida_total: cl.divida_total + Number(vendaAtual?.desconto),
       });
-      const saleRef = doc(firestore, "vendas", String(sale?.id));
+
       await updateDoc(saleRef, {
         total: sale.total + Number(vendaAtual?.desconto),
         desconto: 0,
@@ -170,8 +180,8 @@ export default function ResumeSale() {
                   type="number"
                   className="text-center border-b-2 pt-2"
                   value={paymentValue}
-                  onChange={(e: React.ChangeEvent) => {
-                    const value = e.target.value;
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    const value = Number(e.target.value);
                     setPaymentValue(value);
                   }}
                 />
@@ -239,8 +249,8 @@ export default function ResumeSale() {
                     type="number"
                     className="text-center border-b-2 pt-2"
                     value={discountValue}
-                    onChange={(e: React.ChangeEvent) => {
-                      const value = e.target.value;
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                      const value = Number(e.target.value);
                       setDiscountValue(value);
                     }}
                   />
@@ -274,21 +284,23 @@ export default function ResumeSale() {
           </header>
           <div className="flex flex-col-reverse gap-1 max-h-115 overflow-y-scroll">
             {vendaAtual?.historico_pagamentos ? (
-              vendaAtual.historico_pagamentos.map((item: any, index) => {
-                return (
-                  <div
-                    key={index + "asdasfg"}
-                    className="bg-gray-100 rounded-md p-3"
-                  >
-                    <p className="text-gray-600">
-                      {getDate(item.data).data} - {getDate(item.data).hora}
-                    </p>
-                    <p className="font-semibold">
-                      Valor: {numberForBrl(item.valor)}
-                    </p>
-                  </div>
-                );
-              })
+              vendaAtual.historico_pagamentos.map(
+                (item: { data: Date; valor: number }, index: number) => {
+                  return (
+                    <div
+                      key={index + "asdasfg"}
+                      className="bg-gray-100 rounded-md p-3"
+                    >
+                      <p className="text-gray-600">
+                        {getDate(item.data).data} - {getDate(item.data).hora}
+                      </p>
+                      <p className="font-semibold">
+                        Valor: {numberForBrl(item.valor)}
+                      </p>
+                    </div>
+                  );
+                },
+              )
             ) : (
               <h2 className="text-gray-500 text-center p-5">
                 Nenhum pagamento registrado.
@@ -323,20 +335,30 @@ export default function ResumeSale() {
 
               <div className="p-2 max-h-115 overflow-y-scroll">
                 <div className="flex flex-col gap-2">
-                  {vendaAtual.produtos.map((item, index) => {
-                    return (
-                      <div
-                        className="flex justify-between items-center p-2 rounded-sm bg-white relative hover:[&>nav]:transform-none overflow-hidden"
-                        key={item.nome + "" + index}
-                      >
-                        <h3>{item.produto.nome.toUpperCase()}</h3>
-                        <p className="text-end text-sm">
-                          {item.quant}un <br />
-                          {numberForBrl(item.produto.valor_venda * item.quant)}
-                        </p>
-                      </div>
-                    );
-                  })}
+                  {vendaAtual.produtos.map(
+                    (
+                      item: {
+                        produto: { nome: string; valor_venda: number };
+                        quant: number;
+                      },
+                      index: number,
+                    ) => {
+                      return (
+                        <div
+                          className="flex justify-between items-center p-2 rounded-sm bg-white relative hover:[&>nav]:transform-none overflow-hidden"
+                          key={item.produto.nome + "" + index}
+                        >
+                          <h3>{item.produto.nome.toUpperCase()}</h3>
+                          <p className="text-end text-sm">
+                            {item.quant}un <br />
+                            {numberForBrl(
+                              item.produto.valor_venda * item.quant,
+                            )}
+                          </p>
+                        </div>
+                      );
+                    },
+                  )}
                 </div>
               </div>
             </div>

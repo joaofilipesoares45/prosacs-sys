@@ -22,7 +22,7 @@ export default function ClientsPage() {
   const tabela = useRef<HTMLTableSectionElement>(null);
   const listdiv = useRef<HTMLDivElement>(null);
 
-  const [clienteAtual, setClienteAtual] = useState<Cliente | null>();
+  const [clienteAtual, setClienteAtual] = useState<Cliente | null>(null);
 
   const searchCliente = (event: React.ChangeEvent<HTMLInputElement>) => {
     const query = event.target.value.toLowerCase();
@@ -53,7 +53,10 @@ export default function ClientsPage() {
   return (
     <div className="page clients-page">
       <NewClient />
-      <EditClient data={clienteAtual} set={setClienteAtual} />
+      <EditClient
+        data={clienteAtual}
+        set={(cliente) => setClienteAtual(cliente as Cliente | null)}
+      />
       <header className="bg-blue-900 text-white p-3 flex items-center justify-between mb-1 sticky top-0 z-2">
         <h1 className="md:text-2xl font-bold">Gerenciar Clientes</h1>
 
